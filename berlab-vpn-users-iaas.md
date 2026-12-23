@@ -8,7 +8,7 @@
 
 **Priority:** Medium
 **Points:** 2
-**Blocked By:** - (decisions D1, D2 below need an answer before Phase 1)
+**Blocked By:** - (`fmc-vpn` approvers needed before Phase 2)
 
 ## Objective
 
@@ -29,7 +29,7 @@ pending-change guard, force-deploy, one run at a time, approval environment. It 
 
 ## Technical Context
 
-- **Source repo:** `ltrcld2397-vpn-users`
+- **Source repo (read-only input):** `~/Projects/ai-pod-berlab/ltrcld2397-vpn-users`
   - `scripts/lib/fmc.sh` — config, TLS, `fmc_login`, `fmc_api`, `fmc_check_no_pending`, `deploy_ftd`
   - `.github/workflows/vpn-users.yml` — read-only `list` job + `change` job behind environment `fmc-vpn`
   - `merged_oas3.json` — FMC OpenAPI spec (untracked, 11 MB; keep out of git, reference only)
@@ -74,10 +74,11 @@ Inputs: `action`, `users` (comma list, validated `^[a-z0-9][a-z0-9._-]{2,31}$`; 
 2. `activesessions` for "connected now".
 3. Risk: FMC keeps events only up to its DB limit, so old logins drop out (checked in the spike).
 
-## Decisions needed (before Phase 1)
+## Decisions
 
-- **D1 Language.** Bash + inline Python (as today) or one stdlib-only Python CLI? Recommended: **Python**.
-- **D2 Repo setup.** Bring in the old repo's history or clean start copying `lib/fmc.sh`? Who approves `fmc-vpn`?
+- **D1 Language — decided:** one stdlib-only Python CLI (`urllib`, no dependencies), called by the workflow.
+- **D2 Repo setup — decided:** clean start, no history. Read the old repo for input (FMC login, TLS handling,
+  pending-change guard, deploy, workflow layout) and port the logic to Python. **Open:** who approves `fmc-vpn`?
 
 ## Tasks
 
@@ -89,7 +90,8 @@ Inputs: `action`, `users` (comma list, validated `^[a-z0-9][a-z0-9._-]{2,31}$`; 
 - [ ] Find FMC local-realm password rules (length, allowed characters)
 
 ### Phase 1 — Repo + read-only
-- [ ] Set up the repo per D2; port `lib/fmc.sh` per D1; `.gitignore` the OpenAPI spec
+- [ ] Read the old repo (`scripts/lib/fmc.sh`, workflow) and note what to port
+- [ ] Python CLI skeleton; port FMC login/TLS/API/pending-check/deploy from `fmc.sh`; `.gitignore` the OpenAPI spec
 - [ ] `check`, `list` (last login, connected now) → table in job summary
 - [ ] Workflow: read-only job without environment; lint + unit tests on PRs
 - [ ] README (actions, inputs, secret names, safety)
@@ -120,8 +122,8 @@ Inputs: `action`, `users` (comma list, validated `^[a-z0-9][a-z0-9._-]{2,31}$`; 
 ## Session State
 
 **Last Updated:** 2026-12-23
-**Current Task:** Plan simplified (list, set-password, delete; FMC is the source of truth)
-**Next Step:** User answers D1, D2; then Phase 0 spike
+**Current Task:** D1 (Python) and D2 (clean start) decided
+**Next Step:** Phase 0 spike, then Phase 1; name `fmc-vpn` approvers before Phase 2
 **Context Notes:** API facts taken from `ltrcld2397-vpn-users/merged_oas3.json` (untracked)
 
 ---
