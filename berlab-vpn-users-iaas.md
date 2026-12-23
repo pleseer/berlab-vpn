@@ -13,10 +13,10 @@
 ## Objective
 
 A new repo (`pleseer/berlab-vpn`, created 2026-12-23) lets the team read all Berlab RA-VPN users in the FMC
-local realm together with their last VPN login date, and create, reset and delete users through GitHub Actions.
+local realm together with their last VPN login date, and set passwords for (creating if needed) and delete users through GitHub Actions.
 Each managed user carries owner, purpose and expiry. A password can only be set from a GitHub Actions secret
-(`VPN_NEW_PASSWORD`); the tool never generates, prints or hands over passwords. Without that secret, `create` and
-`reset-password` refuse to run.
+(`VPN_NEW_PASSWORD`); the tool never generates, prints or hands over passwords. Without that secret, `set-password`
+refuses to run.
 
 ## Why This Approach
 
@@ -70,8 +70,7 @@ managed-by=berlab-vpn-users;owner=<github-login or email>;purpose=<text>;created
 | `check` | no | no | login + FMC version (as today) |
 | `list` | no | no | **all** realm users: name, last login date, managed yes/no, owner, purpose, expires |
 | `report` | no | no | `list` + client IP/OS of last login, currently connected; flags stale/expired |
-| `create` | yes | `fmc-vpn` | exactly one name; password from secret `VPN_NEW_PASSWORD`; one deploy |
-| `reset-password` | yes | `fmc-vpn` | exactly one managed user; password from secret `VPN_NEW_PASSWORD` |
+| `set-password` | yes | `fmc-vpn` | exactly one name; password from secret `VPN_NEW_PASSWORD`; creates the user if missing, else resets it; one deploy |
 | `delete` | yes | `fmc-vpn` | named managed users; optional session terminate; one deploy |
 | `prune` | yes* | `fmc-vpn` | users idle > N days or expired; **dry-run by default**, `confirm=true` to delete |
 | `adopt` | yes | `fmc-vpn` | add the metadata marker to an existing user (e.g. `labuserNN`) |
@@ -82,13 +81,18 @@ never go through dispatch inputs (they are visible to everyone with read access)
 
 ### Passwords (secret only)
 
+- **One action `set-password`:** user missing → create it (with metadata from `owner`/`purpose`/`expires`);
+  user exists and is managed → reset its password, description unchanged; user exists but unmanaged → refuse.
+  Typo guard: creating requires a non-empty `purpose` input, so a mistyped name with an empty `purpose` fails
+  instead of creating a stray user. The job summary states clearly `created` or `reset`.
+
 - **Source:** environment secret `VPN_NEW_PASSWORD` in environment `fmc-vpn`. Only the write job (behind
   approval) can read it. No generate mode, no password input, no hand-over by the tool.
-- **Flow:** operator sets the secret (`gh secret set VPN_NEW_PASSWORD --env fmc-vpn`), dispatches `create` or
-  `reset-password` for one user, approves; operator gives the password to the user out of band.
+- **Flow:** operator sets the secret (`gh secret set VPN_NEW_PASSWORD --env fmc-vpn`), dispatches `set-password`
+  for one user, approves; operator gives the password to the user out of band.
 - **Guard:** if the secret is empty or unset, the job fails before login with a clear message. Check length and
   charset against FMC's rules before any FMC call; never echo it, pass it via env (not argv), `::add-mask::` anyway.
-- **One user per run:** one secret = one password, so `create`/`reset-password` take exactly one name; this stops
+- **One user per run:** one secret = one password, so `set-password` takes exactly one name; this stops
   several users silently sharing a password.
 - **After use:** operator deletes or rotates the secret (`gh secret delete VPN_NEW_PASSWORD --env fmc-vpn`); the
   job summary reminds them. Optional: the job refuses a secret whose `sha256` matches the last run's (hash stored
@@ -146,12 +150,13 @@ environment and tests them on one throwaway user. Phase 3 adds pruning and the s
 
 ### Phase 2 — Writes (approval env)
 - [ ] Read `VPN_NEW_PASSWORD` from env; fail early if unset/empty; validate against FMC password rules
-- [ ] `create` (one user, refuse if exists, one deploy), `reset-password` (one managed user), `delete`
-      (managed only, batch ok), `adopt`
+- [ ] `set-password` (one user, one deploy): missing → `POST` with metadata; exists + managed → `PUT` password,
+      keep description; exists + unmanaged → refuse (use `adopt` first)
+- [ ] `delete` (managed only, batch ok), `adopt`
 - [ ] Job summary: user name + "password set from secret, delete/rotate it now" — never the password
 - [ ] Optional session terminate before delete
-- [ ] Test on one throwaway user `vpntest01`: secret unset → `create` refuses; set secret → create → VPN
-      login → `list` shows last login → new secret → reset → delete
+- [ ] Test on one throwaway user `vpntest01`: secret unset → `set-password` refuses; set secret →
+      `set-password` creates → VPN login → `list` shows last login → new secret → `set-password` resets → delete
 
 ### Phase 3 — Lifecycle
 - [ ] `prune` with dry-run default, `confirm=true` to delete, never touches unmanaged users
@@ -171,9 +176,9 @@ environment and tests them on one throwaway user. Phase 3 adds pruning and the s
 
 - [ ] `list` shows every realm user with last login date; `report` adds owner, expiry, client details
       (verified against a real test login)
-- [ ] `create`/`reset-password` set the password from `VPN_NEW_PASSWORD`; it never appears in logs, summary or
+- [ ] `set-password` creates or resets the user with the password from `VPN_NEW_PASSWORD`; it never appears in logs, summary or
       artifacts
-- [ ] `create`/`reset-password` refuse to run when the secret is unset or empty
+- [ ] `set-password` refuses to run when the secret is unset or empty, and refuses unmanaged users
 - [ ] `delete` and `prune` refuse unmanaged users; `prune` without `confirm` changes nothing
 - [ ] Every write waits for `fmc-vpn` approval and runs one deploy; pending-change guard tested
 - [ ] Lint + unit tests green in CI
