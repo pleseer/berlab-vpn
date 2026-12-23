@@ -12,7 +12,7 @@
 
 ## Objective
 
-A new repo (working name `ciscocpa/berlab-vpn-users`) lets the team read all Berlab RA-VPN users in the FMC
+A new repo (`pleseer/berlab-vpn`, created 2026-12-23) lets the team read all Berlab RA-VPN users in the FMC
 local realm together with their last VPN login date, and create, reset and delete users through GitHub Actions.
 Each managed user carries owner, purpose and expiry. A password can only be set from a GitHub Actions secret
 (`VPN_NEW_PASSWORD`); the tool never generates, prints or hands over passwords. Without that secret, `create` and
@@ -113,8 +113,8 @@ event found within FMC's retention.
   unit tests get awkward in Bash; the safety logic ports 1:1.
 - **D2 Password hand-over.** ~~Open~~ **Decided 2026-12-23:** passwords only via secret `VPN_NEW_PASSWORD`;
   no generate mode, no hand-over by the tool (see Passwords).
-- **D3 Repo setup.** New private repo `ciscocpa/berlab-vpn-users` with history of the old repo (`git clone` +
-  new remote) or a clean start that copies `lib/fmc.sh`? Who are the `fmc-vpn` approvers?
+- **D3 Repo setup.** Repo is `pleseer/berlab-vpn` (exists, holds this plan). Open: bring in history of the old
+  repo or a clean start that copies `lib/fmc.sh`? Who are the `fmc-vpn` approvers?
 - **D4 Lifecycle defaults.** Default expiry (90 days?), idle threshold for prune (30 days?), and whether
   `report` runs on a schedule and opens an issue listing prune candidates.
 - **D5 LTR lab users.** Adopt `labuser01…10` into the new tool (via `adopt`) or leave them to the old repo?
@@ -138,7 +138,7 @@ environment and tests them on one throwaway user. Phase 3 adds pruning and the s
 - [ ] Find FMC local-realm password rules (length, allowed characters)
 
 ### Phase 1 — Repo + read-only
-- [ ] Create repo per D3; copy `lib/fmc.sh` logic (or port per D1); `.gitignore` the OpenAPI spec
+- [ ] Set up `pleseer/berlab-vpn` per D3; copy `lib/fmc.sh` logic (or port per D1); `.gitignore` the OpenAPI spec
 - [ ] Metadata encode/parse + username validation + unit tests
 - [ ] `check`, `list`, `report` (last login, connected now, stale/expired flags) → table in job summary + CSV artifact
 - [ ] Workflow: read-only job without environment; lint job (shellcheck/ruff + tests) on PRs
@@ -165,7 +165,7 @@ environment and tests them on one throwaway user. Phase 3 adds pruning and the s
   FTD syslog 113039/722051 via the lab syslog server, or `show vpn-sessiondb` — both bigger work.
 - Changing `description` via PUT may need the password in the body or may create a pending change; verify.
 - A deploy still pushes others' pending changes; the guard stays mandatory.
-- Repo creation and env approvers are outward-facing steps — confirm with the user before running `gh repo create`.
+- Environment `fmc-vpn`, its approvers and secrets are outward-facing steps — confirm with the user first.
 
 ## Done Criteria
 
